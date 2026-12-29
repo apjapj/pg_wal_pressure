@@ -52,7 +52,7 @@ check_absent "DROP EXTENSION"
 
 "$PSQL" -X -q -v ON_ERROR_STOP=1 -d "$db" -f scripts/sql/install.sql
 script_version=$(count "SELECT extversion FROM pg_extension WHERE extname='$EXT'")
-[ "$script_version" = "0.1.0" ] || { echo "check-uninstall: install.sql created $script_version" >&2; exit 1; }
+[ "$script_version" = "$version" ] || { echo "check-uninstall: install.sql created $script_version" >&2; exit 1; }
 echo "install.sql created $script_version"
 "$PSQL" -X -q -v ON_ERROR_STOP=1 -d "$db" -f scripts/sql/uninstall.sql
 check_absent "the install/uninstall script pair"

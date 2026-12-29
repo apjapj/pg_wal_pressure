@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ci/archive.sh <postgres major>: a bounded failing-then-recovered archive fixture, including a
-# timeline history file whose newer success clears the last failure under the timestamp rule.
+# timeline history file whose newer success clears the last failure under the timestamp rule. The
+# first failure and recovery also check the 0.2.0 archive state, sampler and alert pair.
 set -euo pipefail
 major=${1:?usage: ci/archive.sh <postgres major>}
 bindir=$(pg_config --bindir)
@@ -51,6 +52,8 @@ started=1
 next_segment
 wait_for "SELECT failed_count > 0 FROM pg_stat_archiver" "no archive attempt failed"
 "${PSQL[@]}" -f test/archive/01_failing.sql || fail "a failure with nothing archived is not reported"
+"${PSQL[@]}" -f test/archive/04_failing_state.sql || fail "the 0.2.0 archive state does not show the failure"
+"${PSQL[@]}" -f test/archive/06_alert_onset.sql || fail "the failing archive did not alert once"
 
 set_command 'true'
 next_segment
@@ -58,6 +61,8 @@ wait_for "SELECT coalesce(last_archived_time > last_failed_time, false)
             AND NOT EXISTS (SELECT 1 FROM pg_ls_archive_statusdir() WHERE name LIKE '%.ready')
           FROM pg_stat_archiver" "the archive did not recover"
 "${PSQL[@]}" -f test/archive/02_recovered.sql || fail "a recovered archive is still reported"
+"${PSQL[@]}" -f test/archive/05_recovered_state.sql || fail "the 0.2.0 archive state is wrong after recovery"
+"${PSQL[@]}" -f test/archive/07_alert_cleared.sql || fail "the recovered archive did not clear once"
 
 failed=$(q "SELECT failed_count FROM pg_stat_archiver")
 set_command 'false'

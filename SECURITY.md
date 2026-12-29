@@ -4,7 +4,8 @@
 
 | Version | Supported | Why |
 |---|---|---|
-| 0.1.0 | **yes** | the current tree; the tag decision is still pending |
+| 0.2.0 | **yes** | the current release |
+| 0.1.0 | no | its functions put the extension's schema ahead of `pg_catalog` in `search_path` (fixed in 0.2.0); run `ALTER EXTENSION pg_wal_pressure UPDATE` |
 
 Fixes are made on `main` and released as a new version. Released tags are not edited.
 
@@ -17,8 +18,8 @@ address does not depend on anything about this repository.
 
 **By GitHub:** the **Report a vulnerability** button, on this repository's Security tab, under
 Advisories. A report there is a private advisory that only you and the maintainers can see, and you
-are credited on it. GitHub offers this on public repositories only, so it appears here once this
-repository is public; the e-mail above is the channel that works either way.
+are credited on it. GitHub offers this on public repositories only; the e-mail above is the channel
+that works either way.
 
 Either way, please include the pg_wal_pressure version (`SELECT extversion FROM pg_extension WHERE
 extname = 'pg_wal_pressure'`), the PostgreSQL major version, the roles the statements ran as and its

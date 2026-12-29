@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# vendored from the extension template at bd86c2411bee; do not edit here.
+# vendored from the extension template at f8692d148fee; do not edit here.
 # Edit the template and re-run its sync.sh for this repository.
 # template-sha256: 79f6a5b3d5aff08d4d61d05e6873acd6f12b6a8f762cee655f33484f8d3f0e1d
 # ci/in-container.sh: run the matrix inside a pg-test container, with no Docker and no image pull.

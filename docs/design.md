@@ -1,6 +1,6 @@
 # pg_wal_pressure: design note
 
-**Status: implemented and released for review, 2026-11-16; current-state rule corrected 2026-12-15. Diagnose, Act and release checks are present.**
+**Status: 0.1.0 released 2026-12-28 (Diagnose, Act, release checks). 0.2.0 adds Detect and Review: the archive state, forced checkpoints, a sampled history and family alerts.**
 **The slot and standby causes are proved on PostgreSQL 14 to 19.0, and so is when the archive row appears. A failure is current only while the last failure is newer than the last success; a later success, including a timeline history file, clears it. Checkpoint pressure and high WAL generation are not claimed from one cumulative reading.**
 
 ## The question
@@ -48,19 +48,59 @@ fact is found and the prerequisite readings succeed, the reader returns no rows 
 returns `no finding`. If a prerequisite reading fails, a `not established` row names that reading and
 the healthy answer is withheld.
 
-## Deferred to v0.2: Detect and Review
+## 0.2.0: Detect and Review
 
-Detect and Review are **not in v0.1**. v0.1 proves the diagnosis and the Act first. A sampler, history,
-pruner, senders and alert state are more code than Diagnose/Act and prove no cause; a WAL and lag
-history needs its own retention and privacy decision; and the useful view is primary-only, because a
-standby cannot see the primary's slots or archive. v0.2 may add `wal_pressure_sample()`,
-`wal_pressure_history`, `wal_pressure_prune()`, the proposed fixed **1 GiB** slot and **30-second**
-standby rungs, the subject `wal <cause> <object>`, and the history and alert grants. None of that is in
-v0.1.
+0.1.0 proved the diagnosis and the Act first. 0.2.0 adds what needs more than one reading, or a
+reading of a healthy state, without changing a 0.1.0 row or the healthy answer.
 
-v0.1 does not invent a two-sample rate: a one-shot call returns no checkpoint-pressure or
-high-generation finding when the prerequisite readings succeed, and withholds the healthy answer
-with a `not established` row when one of those readings fails.
+**The archiver's state, always.** `wal_pressure_archive()` returns one row even when nothing is
+wrong: the last archived file and its age, the last failure, whether the failure is current (the
+0.1.0 timestamp rule), and the `.ready` files waiting in `pg_wal/archive_status` with the oldest
+one's time, read with `pg_ls_archive_statusdir()`. The age of the last success is a fact, not a
+finding: on a quiet server with no `archive_timeout` no segment completes, and the age grows while
+nothing is wrong. Waiting files with no current failure are normal right after a segment switch. So
+the reader shows both and `wal_pressure()` gains no row from them. Without `pg_monitor` the waiting
+count is NULL and `not established`, never zero.
+
+**Checkpoints forced by load.** `wal_pressure_checkpoints()` reads the timed and requested counts
+once since their reset and once between two samples. The requested count alone cannot say
+"forced by load": measured on PostgreSQL 14, 16, 17, 18 and 19.0, a `CHECKPOINT` command increments
+it exactly as WAL volume does (and base backups, `CREATE DATABASE` and restarts request checkpoints
+too). PostgreSQL requests a checkpoint when the WAL since the last one reaches
+`max_wal_size / (1 + checkpoint_completion_target)`; the measured distance on PostgreSQL 18 with a
+32 MB `max_wal_size` was 16,397 kB against a computed 17,246 kB. The rule: requested checkpoints
+outnumber timed ones, and the WAL written is at least half of requested x that trigger, so WAL volume
+explains them. Then the verdict is `forced by load`, certainty `derived`, and the Act prints a doubled
+`max_wal_size` with its cost; with less WAL it is `requested, not by WAL volume` and no Act. The
+sampled basis measures the WAL from the two sampled WAL positions, which no counter reset touches;
+the since-reset basis uses `pg_stat_wal.wal_bytes` only when that view and the checkpoint counters
+were reset within a minute of each other. A timed count includes checkpoints skipped on an idle
+server, which only makes "timed" more likely; that is the safe side. `wal_pressure()` still claims
+no checkpoint pressure from one reading.
+
+**Sampler and history.** `wal_pressure_sample()` writes one `wal_pressure_snapshot` row (WAL
+position, the WAL and checkpoint counters with their reset times, the checkpoint settings, the
+archiver state) and one `wal_pressure_history` row per replication slot (retained bytes) and per
+walsender (sent, flush and replay positions, gaps and lag times). The walsender is named by
+`application_name`; no client address, host, conninfo or query text is stored. `gaps` names a
+reading the sample could not make: no `pg_read_all_stats` (another role's walsender LSNs and lags),
+no `pg_monitor` (waiting files), an unreadable view. `wal_pressure_trend()` reads the history: per
+slot and standby, the first and last value in the window and the growth per hour. `wal_pressure_prune()`
+deletes old samples; nothing schedules either. The sampler refuses on a standby: it cannot see the
+primary's slots or archive, and it cannot write.
+
+**Alerts.** One standing alert per (alert, object) in `wal_pressure_alert`, sent on the
+`wal_pressure` channel with the family keys. The design note's proposed rungs are kept as fixed
+product rules: a slot from **1 GiB** retained and a standby from **30 seconds**, each escalating when
+the value is at least double the value at the last notification (1, 2, 4 GiB; 30 s, 1 min, 2 min),
+the same doubling `pg_lock_tree` uses for its wait time. A slot clears under 512 MiB and a standby
+under 15 seconds, half the onset, so a value at the rung does not flap. The standby rung is flush lag:
+a physical slot holds WAL until the standby has flushed it, and a standby delayed on purpose with
+`recovery_min_apply_delay` flushes promptly and replays late. A failing archive and forced
+checkpoints are binary. The subject is `wal <cause> <object>`, trimmed to `wal archive failing` and
+`wal checkpoints forced by load` where the object would repeat the cause. Both alert functions read
+the latest sample only; a missing reading neither starts nor clears an alert. The full rules and
+payloads are in `docs/alerting.md`.
 
 ## What it reads, and what it cannot see
 
@@ -99,8 +139,11 @@ replication sender detail. The readers and
 `wal_pressure_command()` are closed to `PUBLIC` and granted `EXECUTE`; the command runs with the
 caller's rights and never runs a statement.
 
-**v0.1 is read-only:** no history table, no alert state, no sampler, and no writes. It needs no write
-grant. The contract check is negative: no `NOTIFY`, no claimed channel, no history table. If the
+**The readers are read-only.** Only `wal_pressure_sample()`, `wal_pressure_prune()` and the alert
+pair write, and only to the three extension tables, with the caller's rights. The contract check
+requires the three tables, the `wal_pressure` channel and the family payload keys. 0.1.0 shipped
+with the negative contract (no `NOTIFY`, no table); its full script is kept in `previous/` for the
+upgrade path. If the
 optional slot-runway field from `pg_limit_runway` is used, the role also needs `EXECUTE` on
 `limit_runway_findings()`; that sibling read is also read-only. Nothing is `SECURITY DEFINER`.
 
@@ -118,7 +161,10 @@ finding rather than claiming pressure; a standby-side read showing the primary's
 visible; and the slot row with and without `pg_limit_runway`, plus an older sibling expecting
 `not supported`. Each case asserts the cause, the certainty, the Act cost and
 the relevant not-established reason. A case the fixture cannot create is recorded as not established,
-never a pass. The v0.2 sampler/history cases are not part of the v0.1 fixture.
+never a pass. 0.2.0 adds a forced-checkpoint fixture (`ci/checkpoints.sh`: a 32 MB `max_wal_size`
+cluster that writes about 160 MB of WAL, then four `CHECKPOINT` commands after a reset), runs the
+sampler and alert pair inside the archive and standby fixtures, and checks the alert rungs with
+written sample rows (`test/06_detect_review.sql`), since a test server cannot hold a 3 GiB slot.
 
 ## The one risk
 
@@ -130,8 +176,9 @@ Act, and no automatic change.
 
 ## Family contract
 
-All objects are prefixed `wal_pressure_*`. There is no custom setting; the proposed v0.2 alert rungs are
-fixed product rules. If a setting is added later it is `wal_pressure.<setting>`.
+All objects are prefixed `wal_pressure_*`. There is no custom setting; the 0.2.0 alert rungs are
+fixed product rules. If a setting is added later it is `wal_pressure.<setting>`. The alert channel is
+`wal_pressure`, the tool's short name, per the family contract's rule 3.
 
 **Optional sibling.** `pg_limit_runway` may expand the slot-retention row when installed. The documented
 reader is `limit_runway_findings()`; it adds the slot's `wal_status`, `safe_wal_size` and projected
@@ -169,9 +216,10 @@ and any host, path, `conninfo` or query text in a payload or history.
 3. Act: `wal_pressure_command()`, the statement or setting and its cost, printed and never run.
 4. Benchmark script with a stated fixture and a self-check; upgrade check; uninstall check; tag v0.1.
 
-**v0.2**
+**0.2.0**
 
-5. Detect and Review: the sampler, history, prune and the family alert.
+5. Detect and Review: the archive state, forced checkpoints, the sampler, history, trend, prune and
+   the family alert, with the 0.1.0 to 0.2.0 update script.
 
 ## What was checked while writing this
 

@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# vendored from the extension template at bd86c2411bee; do not edit here.
+# vendored from the extension template at f8692d148fee; do not edit here.
 # Edit the template and re-run its sync.sh for this repository.
-# template-sha256: 2884d219caef09b4689b586c9c17f1ff27e94474300c1d2cc4c4ddde16ca2078
+# template-sha256: 3f0499f9482a34bc262c4f9712f6f03ef89360dbafed3853c33803fc5c186abc
 # check-template-drift.sh: the vendored half. Every shared file must match its own header and the
 # manifest that sync.sh wrote. No network and no other repository.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 manifest=scripts/template-manifest
+# Files that never ship are listed in the internal manifest, which is itself left out of the public
+# tree; when it is present its entries are checked the same way.
+internal=.forgejo/template-manifest
 fail=0
 bad() { printf '  FAIL  %s\n' "$1"; fail=1; }
 ok()  { printf '  ok    %s\n' "$1"; }
@@ -41,7 +44,7 @@ while read -r path hash; do
     [ "$body" = "$header" ] || bad "$path header differs from its body"
     case " $(cat "$seen") " in *" $path "*) bad "$path appears more than once";; esac
     printf '%s\n' "$path" >> "$seen"
-done < "$manifest"
+done < <(cat "$manifest"; [ -f "$internal" ] && cat "$internal")
 # A manifest may not name a repository-owned path.
 while read -r path hash; do
     case "$path" in ''|'#'*) continue;; esac
@@ -49,7 +52,7 @@ while read -r path hash; do
         case "$path" in "$o"|"$o"/*) bad "$path is repository-owned";; esac
     done
     case "$path" in test/*) [ "$path" = test/00_install.sql ] || bad "$path is repository-owned";; esac
-done < "$manifest"
+done < <(cat "$manifest"; [ -f "$internal" ] && cat "$internal")
 [ "$fail" -eq 0 ] && ok "the shared files match the manifest and their headers"
 [ "$fail" -eq 0 ] && echo "template drift check passed" || echo "template drift check failed"
 exit "$fail"

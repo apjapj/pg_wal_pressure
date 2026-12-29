@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# vendored from the extension template at bd86c2411bee; do not edit here.
+# vendored from the extension template at f8692d148fee; do not edit here.
 # Edit the template and re-run its sync.sh for this repository.
 # template-sha256: 3625bd83aeb091b445b45cee9971c20575edf19e54eb77ce1006c32641196673
 # check-ci-contract.sh: static checks of the shared CI files. Read-only; no database, no Docker.

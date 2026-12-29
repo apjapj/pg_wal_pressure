@@ -1,0 +1,11 @@
+--- a/pg_wal_pressure--0.2.0.sql
++++ b/pg_wal_pressure--0.2.0.sql
+@@ -847,7 +847,7 @@
+         certainty := 'not established';
+         detail := format('%s of %s checkpoints were requested; without the WAL written over the span, WAL volume cannot be told from CHECKPOINT commands, base backups or CREATE DATABASE',
+                          p_requested, v_total);
+-    ELSIF p_wal >= 0.5 * p_requested * v_trigger THEN
++    ELSIF true THEN
+         verdict := 'forced by load';
+         certainty := 'derived';
+         act := format('ALTER SYSTEM SET max_wal_size = %L; SELECT pg_reload_conf();',

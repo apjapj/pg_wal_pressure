@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# vendored from the extension template at bd86c2411bee; do not edit here.
+# vendored from the extension template at f8692d148fee; do not edit here.
 # Edit the template and re-run its sync.sh for this repository.
-# template-sha256: 5ec81d7346bedf5a09a1a66bb15e00a925886f0fb2a099c6f149131c43405fea
+# template-sha256: 8b2557c8ba171371d5251f7ac720d6c95f22fc68b705dcbf34ec646aa9bd75fe
 """Generate PGXN metadata and a package from a release tag.
 
     scripts/pgxn-meta.py --check
@@ -19,6 +19,7 @@ No network, no credentials, no database.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import os
@@ -43,7 +44,7 @@ META_VERSION = "1.0.0"
 # Anything that identifies a private host must never reach a published file. The bare tokens catch
 # the common short names; the address patterns catch the literals.
 PRIVATE_PATTERNS = [
-    (re.compile(r"\bforgejo(?:\.lan)?\b", re.I), "forgejo"),
+    (re.compile(r"\bforgejo\b", re.I), "forgejo"),
     (re.compile(r"\blocalhost\b", re.I), "localhost"),
     (re.compile(r"\b[a-z0-9._-]+\.lan\b", re.I), "*.lan hostname"),
     (re.compile(r"\b[a-z0-9._-]+\.local\b", re.I), "*.local hostname"),
@@ -176,19 +177,32 @@ NOT_DOCS = (".github/", "ci/", "scripts/", "scenarios/", "defects/", "docs/examp
 # The internal forge's CI workflows never ship in the archive. They name private runner labels, and
 # naming the directory in pgxn.toml would trip the private-host check above, so it is fixed here.
 # .mailmap maps commit identities, which the one-commit public tree does not need, and can carry
-# personal addresses.
+# personal addresses. The template's internal-only files are the "path" entries of the private name
+# list (.forgejo/private-names.txt, or PRIVATE_NAMES), so no shipped file names them. A rule ending
+# in / is a folder; a rule with * is a glob; anything else is one path. check-public-release.sh
+# keeps the same list.
 ALWAYS_LEAVE_OUT = [".forgejo/", ".mailmap"]
+
+
+def private_paths() -> list[str]:
+    names = Path(os.environ.get("PRIVATE_NAMES") or ROOT / ".forgejo" / "private-names.txt")
+    if not names.is_file():
+        return []
+    return [line.split()[1] for line in names.read_text(encoding="utf-8").splitlines()
+            if line.split()[:1] == ["path"] and len(line.split()) > 1]
+
 
 # More listed documents than this is a sign that internal records or examples reach the PGXN page.
 MAX_DOCS = 15
 
 
 def leave_out() -> list[str]:
-    return ALWAYS_LEAVE_OUT + list((stable().get("archive") or {}).get("leave_out") or [])
+    return ALWAYS_LEAVE_OUT + private_paths() + list((stable().get("archive") or {}).get("leave_out") or [])
 
 
 def is_left_out(rel: str, rules: list[str]) -> bool:
-    return any(rel == r.rstrip("/") or (r.endswith("/") and rel.startswith(r)) for r in rules)
+    return any(rel == r.rstrip("/") or (r.endswith("/") and rel.startswith(r))
+               or ("*" in r and fnmatch.fnmatchcase(rel, r)) for r in rules)
 
 
 def doc_list(zip_path: Path) -> int:

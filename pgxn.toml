@@ -26,7 +26,6 @@ directory = ["ci", "docs", "defects", "scripts", "test"]
 [archive]
 leave_out = [
   "ci/replication.sh",
-  "scripts/topology-ci.py",
   "scripts/check-release-tag.sh",
   "docs/closeout-audit-2026-11-16.md",
   "docs/stage2-diagnose.md",

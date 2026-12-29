@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# vendored from the extension template at bd86c2411bee; do not edit here.
+# vendored from the extension template at f8692d148fee; do not edit here.
 # Edit the template and re-run its sync.sh for this repository.
-# template-sha256: 5392d926f53cfcd58bb81e678ccd8a3d302778aab90d2ae7b0f1557cdced251f
+# template-sha256: 58d2c87cc4e6f9bafb1ac3f1b386666f91f13aa3e8cef61eb6f5ae5ab076916c
 # check-defects.sh [--local|--container] [<postgres major>]: re-inject each recorded defect and
 # require the test that first caught it to fail again.
 #
@@ -14,6 +14,11 @@
 # A test counts as failed when it prints "not ok", a pgTAP plan complaint, or when psql exits
 # non-zero. The last matters: a patched bug that makes the test raise an error stops it before pgTAP
 # prints its summary, and a runner that only looks for "not ok" reports that defect as missed.
+#
+# A defect whose check only applies on some majors (a check gated on the source major, say) names
+# them in its .meta as `majors=17 18`. On any other major it is reported as skipped, not missed. A
+# defect whose majors= shares no major with the ones CI runs (defects/majors, or 19 when that file
+# is absent) would never run, so that is a hard failure.
 #
 # Repository-owned inputs, all optional:
 #   defects/setup.sql   run in each fresh database before CREATE EXTENSION pg_wal_pressure; create what the
@@ -86,6 +91,15 @@ else
     put() { cp "$1" "$extdir/$script"; }
 fi
 
+# Which majors CI runs the defects on (ci/in-container.sh reads the same file), and which major this
+# server is.
+ci_majors=19
+if [ -f defects/majors ]; then
+    ci_majors=$(sed 's/#.*//' defects/majors | tr -s ' \t\n' ' '); ci_majors=$(echo $ci_majors)
+fi
+server_major=$("${psql_cmd[@]}" -d postgres -tA -c "SELECT current_setting('server_version_num')::int / 10000") || {
+    echo "check-defects.sh: could not read the server major" >&2; exit 1; }
+
 db="wal_pressure_defect_$$"
 drop_db() { "${psql_cmd[@]}" -d postgres -c "DROP DATABASE IF EXISTS $db WITH (FORCE)" >/dev/null 2>&1 || true; }
 make_db_from() {
@@ -108,7 +122,7 @@ run_test() {
 }
 
 out=$(mktemp -d)
-total=0; caught=0; missed=0; norun=0; hard_fail=0
+total=0; caught=0; missed=0; norun=0; skipped=0; hard_fail=0
 for patch in defects/*.patch; do
     [ -e "$patch" ] || continue
     id=$(basename "$patch" .patch)
@@ -120,6 +134,21 @@ for patch in defects/*.patch; do
         norun=$((norun+1)); hard_fail=$((hard_fail+1)); continue
     fi
     test_path="$test_root/$test_file"
+    want=$(sed -n 's/^majors=//p' "$meta" | head -1); want=$(echo $want)
+    if [ -n "$want" ]; then
+        case "$want" in *[!0-9\ ]*) echo "  $id: COULD-NOT-RUN (majors= must list major numbers: '$want')"
+            norun=$((norun+1)); hard_fail=$((hard_fail+1)); continue ;; esac
+        overlap=""
+        for m in $want; do case " $ci_majors " in *" $m "*) overlap=yes ;; esac; done
+        if [ -z "$overlap" ]; then
+            echo "  $id: COULD-NOT-RUN (majors=$want shares no major with the CI majors '$ci_majors'; it would never run)"
+            norun=$((norun+1)); hard_fail=$((hard_fail+1)); continue
+        fi
+        case " $want " in
+            *" $server_major "*) ;;
+            *) echo "  $id: skipped on $server_major (majors=$want)"; skipped=$((skipped+1)); continue ;;
+        esac
+    fi
 
     if ! make_db_from "$script"; then
         echo "  $id: COULD-NOT-RUN (the pristine extension could not be installed)"
@@ -154,6 +183,6 @@ done
 drop_db
 rm -rf "$out"
 echo
-echo "defects ($mode): $caught of $total caught, $missed missed, $norun could-not-run"
+echo "defects ($mode, PostgreSQL $server_major): $caught of $((total-skipped)) caught, $missed missed, $norun could-not-run, $skipped skipped by majors="
 [ "$missed" -eq 0 ] && [ "$hard_fail" -eq 0 ] || exit 1
 exit 0

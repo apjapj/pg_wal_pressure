@@ -1,5 +1,35 @@
 # pg_wal_pressure changes
 
+## 0.2.0 (2026-12-29)
+
+Detect and Review. `ALTER EXTENSION pg_wal_pressure UPDATE TO '0.2.0'` adds everything below; the
+0.1.0 rows and the healthy answer are unchanged.
+
+- `wal_pressure_archive()`: the archiver in one row, even when nothing is piling up: the last
+  archived file and its age, the last failure, whether it is current, and the files waiting to be
+  archived with the oldest one's age. Without `pg_monitor` the waiting count is NULL and
+  `not established`, never zero.
+- `wal_pressure_checkpoints(interval)`: whether checkpoints are forced by WAL volume rather than
+  timed, since the counters' reset and across a sampled window. A `CHECKPOINT` command counts as
+  requested too, so the verdict compares the WAL written per requested checkpoint with
+  `max_wal_size / (1 + checkpoint_completion_target)`. `forced by load` prints a doubled
+  `max_wal_size` and its cost, and runs nothing.
+- `wal_pressure_sample(timestamptz)`, `wal_pressure_prune(interval)` and `wal_pressure_trend(interval)`,
+  with the `wal_pressure_snapshot` and `wal_pressure_history` tables: every slot and walsender at
+  each sample, the counters and the archiver state. No client address, host, conninfo or query text.
+  The sampler refuses on a standby.
+- `wal_pressure_notify(interval)` and `wal_pressure_notify_resolved(interval)` on the `wal_pressure`
+  channel, in the family alert format: a slot from 1 GiB retained and a standby from 30 seconds of
+  flush lag, escalating at each doubling; a failing archive; checkpoints forced by load.
+- Fix: the 0.1.0 readers put the extension's schema ahead of `pg_catalog` in their `search_path`; a
+  function created in that schema under a catalog function's name would have run in its place. Every
+  function now uses `pg_catalog, pg_temp`.
+- The 0.1.0 full script moved to `previous/`; `scripts/check-upgrade.sh` proves an updated 0.1.0
+  matches a fresh 0.2.0, tables and configuration tables included.
+- Tests: `test/05_archive_checkpoints.sql`, `test/06_detect_review.sql` (real `NOTIFY` payloads), a
+  forced-checkpoint fixture, and archive and standby fixture steps for the new functions. Seven new
+  recorded defects; the 0.1.0 defect is re-pointed at the 0.2.0 script.
+
 ## 0.1.0 (2026-12-28)
 
 The first public release.

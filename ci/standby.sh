@@ -49,4 +49,8 @@ for _ in $(seq 1 120); do
     sleep 0.25
 done
 "${PSQL[@]}" -p "$pport" -d postgres -v ON_ERROR_STOP=1 -f test/replication/01_standby.sql
+"${PSQL[@]}" -p "$pport" -d postgres -v ON_ERROR_STOP=1 -f test/replication/02_sample.sql \
+    || fail "the sampler did not record the delayed standby, or it alerted"
+"${PSQL[@]}" -p "$sport" -d postgres -v ON_ERROR_STOP=1 -f test/replication/03_standby_refuses.sql \
+    || fail "the sampler or the alerts did not refuse on the standby"
 echo "PASS  PG $major: standby not consuming is certain"

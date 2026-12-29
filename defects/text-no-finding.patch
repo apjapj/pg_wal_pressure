@@ -1,8 +1,8 @@
---- a/pg_wal_pressure--0.1.0.sql
-+++ b/pg_wal_pressure--0.1.0.sql
-@@ -166,13 +166,7 @@
- LANGUAGE sql
+--- a/pg_wal_pressure--0.2.0.sql
++++ b/pg_wal_pressure--0.2.0.sql
+@@ -204,13 +204,7 @@
  STABLE
+ SET search_path = pg_catalog, pg_temp
  AS $fn$
 -    SELECT coalesce(
 -        (SELECT string_agg(

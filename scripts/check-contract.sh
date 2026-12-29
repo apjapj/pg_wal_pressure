@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# vendored from the extension template at bd86c2411bee; do not edit here.
+# vendored from the extension template at f8692d148fee; do not edit here.
 # Edit the template and re-run its sync.sh for this repository.
-# template-sha256: 3cbdea8e5d2f201e3da25dbf6c99b8a71c819201b1e92d400928a6b642849f98
+# template-sha256: 744263359fac57fa10ef608e2a7e812f72e41cac2c0f6cd048bf9af24b89380b
 # check-contract.sh: the stage contract, read from the repository-owned scripts/contract.conf.
 #
 # One shared file for every stage. Keys (a key may repeat):
@@ -56,10 +56,12 @@ for f in "${files[@]}"; do
     done
 done
 
-# The require_* checks apply to the release script only: uninstall.sql is a DROP script and
-# install.sql is a copy, and neither is the definition of the stage.
+# The require_* checks apply to the full version scripts only: uninstall.sql is a DROP script,
+# install.sql is a copy, and an update script (pg_wal_pressure--<from>--<to>.sql) carries only the change, so
+# none of them is the definition of the stage. The forbid_* checks above still read all of them.
 for f in pg_wal_pressure--*.sql; do
     [ -f "$f" ] || continue
+    case "$f" in pg_wal_pressure--*--*.sql) continue;; esac
     norm=$(tr '\n' ' ' < "$f" | sed 's/[[:space:]]\+/ /g')
     for t in "${require_tables[@]}"; do
         printf '%s' "$norm" | grep -qiE "CREATE[[:space:]]+TABLE[[:space:]]+(IF[[:space:]]+NOT[[:space:]]+EXISTS[[:space:]]+)?[^;]*${t}" \

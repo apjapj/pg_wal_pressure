@@ -1,0 +1,11 @@
+--- a/pg_wal_pressure--0.2.0.sql
++++ b/pg_wal_pressure--0.2.0.sql
+@@ -1052,7 +1052,7 @@
+             IF NOT FOUND THEN
+                 v_clear := true;
+                 v_reason := 'the slot is gone';
+-            ELSIF v_bytes IS NULL OR v_bytes < 536870912 THEN
++            ELSIF v_bytes IS NULL OR v_bytes < 1073741824 THEN
+                 -- Half the onset rung, so a slot hovering at 1 GiB does not flap.
+                 v_clear := true;
+                 v_reason := 'the slot retains less than 512 MiB';

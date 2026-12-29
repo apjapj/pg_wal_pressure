@@ -1,0 +1,17 @@
+--- a/pg_wal_pressure--0.2.0.sql
++++ b/pg_wal_pressure--0.2.0.sql
+@@ -204,13 +204,7 @@
+ STABLE
+ SET search_path = pg_catalog, pg_temp
+ AS $fn$
+-    SELECT coalesce(
+-        (SELECT string_agg(
+-                    format('%s. %s [%s]: %s; %s (%s)',
+-                           r.rank, r.cause, r.object, r.evidence, r.detail, r.certainty),
+-                    E'\n' ORDER BY r.rank, r.object)
+-           FROM @extschema@.wal_pressure() r),
+-        'no finding: no current WAL retention, standby gap or archive failure found');
++    SELECT 'no finding: no WAL retention or generation pressure found'::text;
+ $fn$;
+ 
+ CREATE FUNCTION @extschema@.wal_pressure_command()

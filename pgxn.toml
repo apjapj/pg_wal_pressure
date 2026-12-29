@@ -1,0 +1,35 @@
+# PGXN distribution metadata that is not generated from the release.
+#
+# The release fields (name, version, abstract, provides) come from the .control file and the tag.
+# These stable identity fields are reviewed once and reused by every release.
+maintainer = "Piotr Adamiak <maintainer@slonik.vip>"
+license = "postgresql"
+postgresql = "14.0.0"
+release_status = "stable"
+# Shown in PGXN's tag cloud and used by its topic search.
+tags = ["wal", "replication slots", "archiving", "disk space", "monitoring", "diagnostics"]
+
+[resources]
+homepage = "https://github.com/apjapj/pg_wal_pressure"
+bugtracker = "https://github.com/apjapj/pg_wal_pressure/issues"
+repository = "https://github.com/apjapj/pg_wal_pressure.git"
+web = "https://github.com/apjapj/pg_wal_pressure"
+
+# What PGXN lists as documentation. Source, test and CI files stay in the archive for people who
+# build and test from it, but are hidden from the documentation list.
+[no_index]
+directory = ["ci", "docs", "defects", "scripts", "test"]
+
+# Internal records: audits, stage evidence, release checklists and the internal replication CI.
+# They stay on the internal forge and reach neither the public repository nor the PGXN archive
+# (release.sh and pgxn-meta.py both read this list).
+[archive]
+leave_out = [
+  "ci/replication.sh",
+  "scripts/check-release-tag.sh",
+  "docs/closeout-audit-2026-11-16.md",
+  "docs/stage2-diagnose.md",
+  "docs/stage3-act.md",
+  "docs/stage4-release-checks.md",
+  "docs/v0.1.0-release-checklist.md",
+]

@@ -2,6 +2,8 @@
 
 **Why is WAL piling up?**
 
+![Terminal output of pg_wal_pressure on PostgreSQL 18: an inactive physical replication slot is holding 261 MB of WAL; wal_pressure_command() prints pg_drop_replication_slot with its cost, never run.](https://github.com/apjapj/pg_incident_watch/raw/main/images/pg_wal_pressure.png)
+
 pg_wal_pressure names the current cause of WAL accumulating on a primary: a replication slot holding
 WAL, an archive that is failing, or a standby that is not consuming. Each finding comes with its
 evidence, how certain it is, the least destructive statement that would release the WAL, and what

@@ -1,5 +1,5 @@
---- a/pg_wal_pressure--0.2.0.sql
-+++ b/pg_wal_pressure--0.2.0.sql
+--- a/pg_wal_pressure--0.3.0.sql
++++ b/pg_wal_pressure--0.3.0.sql
 @@ -935,7 +935,7 @@
           WHERE h.sampled_at = v_last.sampled_at AND h.kind = 'slot'
             AND h.retained_bytes >= 1073741824

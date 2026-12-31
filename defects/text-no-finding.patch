@@ -1,5 +1,5 @@
---- a/pg_wal_pressure--0.2.0.sql
-+++ b/pg_wal_pressure--0.2.0.sql
+--- a/pg_wal_pressure--0.3.0.sql
++++ b/pg_wal_pressure--0.3.0.sql
 @@ -204,13 +204,7 @@
  STABLE
  SET search_path = pg_catalog, pg_temp

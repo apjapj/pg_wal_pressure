@@ -4,7 +4,8 @@
 
 | Version | Supported | Why |
 |---|---|---|
-| 0.2.0 | **yes** | the current release |
+| 0.3.0 | **yes** | the current release |
+| 0.2.0 | no | reports healthy replication as a finding (fixed in 0.3.0); run `ALTER EXTENSION pg_wal_pressure UPDATE` |
 | 0.1.0 | no | its functions put the extension's schema ahead of `pg_catalog` in `search_path` (fixed in 0.2.0); run `ALTER EXTENSION pg_wal_pressure UPDATE` |
 
 Fixes are made on `main` and released as a new version. Released tags are not edited.

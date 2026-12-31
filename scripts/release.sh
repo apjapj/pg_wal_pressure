@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# vendored from the extension template at f8692d148fee; do not edit here.
+# vendored from the extension template at aef055d86ed9; do not edit here.
 # Edit the template and re-run its sync.sh for this repository.
 # template-sha256: 54923f359bcc611ec3d98b3f23e3162c50a3a5ab0de881e7d4eadcf2b8d59f22
 # scripts/release.sh: prepare a public release from the current clean commit.

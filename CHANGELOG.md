@@ -1,5 +1,30 @@
 # pg_wal_pressure changes
 
+## 0.3.0 (2026-12-31)
+
+A fix for false alarms on healthy replication, and why there is suddenly more WAL.
+`ALTER EXTENSION pg_wal_pressure UPDATE TO '0.3.0'` applies both and keeps existing grants.
+
+- **Fix: no finding for WAL in flight.** 0.2.0 reported every slot and standby with any gap at all,
+  so a healthy streaming standby a few KB and milliseconds behind and an active logical slot holding
+  a few hundred bytes were "certain" findings, and the daily check warned on healthy servers. Now an
+  active slot is a finding only past `max_wal_size` (`wal_status` other than `reserved`, or retention
+  of at least `max_wal_size`) or when its consumer has not replied for 30 seconds; an inactive slot is
+  reported as before. A standby is a finding when WAL it was sent is unflushed and its flush lag is at
+  least 10 seconds or it has not replied for 30 seconds. Replay delay alone (a
+  delayed or paused standby) is no longer a `wal_pressure()` finding: it holds nothing on the primary,
+  and the 0.2.0 alerts already used the flush side. A small gap that stops closing is still
+  reported: the flush lag or the reply age keeps growing. The evidence says which rule fired.
+  `ci/standby.sh` now proves a delayed standby and an active logical slot quiet under load, then
+  freezes both consumers behind one small write and requires both findings
+  (`test/replication/01_standby.sql`, `test/replication/04_stuck.sql`).
+- **Why there is suddenly more WAL.** `wal_pressure_generation(window, baseline)` compares the WAL
+  rate over the window with the median of the sampled intervals before it, with the full-page image
+  share and checkpoints of each. `wal_pressure_writers(window, limit)` ranks the statements that
+  wrote the most WAL, from `pg_stat_statements`, since its reset or between samples. The sampler
+  stores `wal_records`, `wal_fpi`, `wal_fpi_bytes` (PostgreSQL 19 only) and the ids and WAL counts of
+  the top 500 writers (new table `wal_pressure_statement`, no query text).
+
 ## 0.2.0 (2026-12-29)
 
 Detect and Review. `ALTER EXTENSION pg_wal_pressure UPDATE TO '0.2.0'` adds everything below; the

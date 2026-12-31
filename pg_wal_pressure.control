@@ -1,5 +1,5 @@
 # pg_wal_pressure extension
 comment = 'Why is WAL piling up?'
-default_version = '0.2.0'
+default_version = '0.3.0'
 relocatable = false
 trusted = false

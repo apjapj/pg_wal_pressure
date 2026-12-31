@@ -1,6 +1,6 @@
 # defects: re-injecting the bugs the tests already caught
 
-Each pair is one defect: `<id>.patch` reverses the fix against `pg_wal_pressure--0.2.0.sql`, and
+Each pair is one defect: `<id>.patch` reverses the fix against `pg_wal_pressure--0.3.0.sql`, and
 `<id>.meta` names the test that must fail while the patch is applied. `scripts/check-defects.sh` runs
 the named test on the pristine tree and on the patched tree, then reports how many recorded defects
 are still caught.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# vendored from the extension template at f8692d148fee; do not edit here.
+# vendored from the extension template at aef055d86ed9; do not edit here.
 # Edit the template and re-run its sync.sh for this repository.
 # template-sha256: 744263359fac57fa10ef608e2a7e812f72e41cac2c0f6cd048bf9af24b89380b
 # check-contract.sh: the stage contract, read from the repository-owned scripts/contract.conf.

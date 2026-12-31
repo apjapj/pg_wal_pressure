@@ -1,6 +1,6 @@
 # pg_wal_pressure: design note
 
-**Status: 0.1.0 released 2026-12-28 (Diagnose, Act, release checks). 0.2.0 adds Detect and Review: the archive state, forced checkpoints, a sampled history and family alerts.**
+**Status: 0.1.0 released 2026-12-28 (Diagnose, Act, release checks). 0.2.0 adds Detect and Review: the archive state, forced checkpoints, a sampled history and family alerts. 0.3.0 (released 2026-12-31) stops reporting WAL in flight and adds why there is suddenly more WAL, from the sampled history.**
 **The slot and standby causes are proved on PostgreSQL 14 to 19.0, and so is when the archive row appears. A failure is current only while the last failure is newer than the last success; a later success, including a timeline history file, clears it. Checkpoint pressure and high WAL generation are not claimed from one cumulative reading.**
 
 ## The question
@@ -30,11 +30,11 @@ unread prerequisite and withholds the healthy answer.
 
 | Cause | What the catalog shows | Certainty | Act, with cost and risk |
 |---|---|---|---|
-| **A slot is retaining WAL** | `pg_replication_slots.active`, `slot_type`, `wal_status`, `restart_lsn` or `confirmed_flush_lsn`, and `pg_wal_lsn_diff(pg_current_wal_lsn(), ...)` | retained bytes are certain | restore the consumer; if it is gone for good, `SELECT pg_drop_replication_slot('<slot>')`. The slot's consumer must be rebuilt from a fresh base backup; dropping an active slot is refused |
+| **A slot is retaining WAL** | `pg_replication_slots.active`, `slot_type`, `wal_status`, `restart_lsn` or `confirmed_flush_lsn`, and `pg_wal_lsn_diff(pg_current_wal_lsn(), ...)`. From 0.3.0 an active slot is a finding only past `max_wal_size` (`wal_status` other than `reserved`, or retention of at least `max_wal_size`) or when its walsender's last reply is at least 30 seconds old; an inactive slot always is | retained bytes are certain | restore the consumer; if it is gone for good, `SELECT pg_drop_replication_slot('<slot>')`. The slot's consumer must be rebuilt from a fresh base backup; dropping an active slot is refused |
 | **The archive is failing or not moving** | `pg_stat_archiver` failed/archived counts and times, `archive_mode` (`on` or `always`). The row appears only while the failure is current: nothing archived yet, or `last_failed_time` newer than `last_archived_time`. A later success, including a timeline history file, clears it | not established: it is the last attempt the archiver recorded, and the reason for it is not read | fix the command or library; the tool cannot invent an archive command. If archiving was not intended, `ALTER SYSTEM SET archive_mode = 'off'` needs a restart and gives up PITR |
-| **A standby is not consuming** | `pg_stat_replication`: state, sent/write/flush/replay LSN, write/flush/replay lag, reply time; a physical slot or `wal_keep_size` may retain the WAL | the LSN gap is certain; why the standby is slow is not established here | no SQL on the primary that fixes a slow standby; check the standby and its lag cause. If the standby is gone and its slot remains, the drop is the slot case above |
+| **A standby is not consuming** | `pg_stat_replication`: state, sent/write/flush/replay LSN, write/flush/replay lag, reply time; a physical slot or `wal_keep_size` may retain the WAL. From 0.3.0 the flush side counts, not replay: a finding when WAL sent is unflushed and the flush lag is at least 10 seconds or the last reply is at least 30 seconds old (a standby in `catchup` right after it connects is not a finding until then). A replay delay (`recovery_min_apply_delay`, a paused replay) holds nothing on the primary and is the standby's own question | the unflushed gap is certain; why the standby is slow is not established here | no SQL on the primary that fixes a slow standby; check the standby and its lag cause. If the standby is gone and its slot remains, the drop is the slot case above |
 | **Checkpoint pressure (not claimed in v0.1)** | `pg_stat_wal` WAL bytes, FPI and buffers-full counts; `pg_stat_bgwriter` or `pg_stat_checkpointer` timed/requested checkpoints. The counters are cumulative; one reading cannot tell whether checkpoints are being forced now, and v0.1 has no threshold. The reading is attempted only to detect a failed prerequisite. | no finding is returned when the reading succeeds; a failed reading returns `checkpoint counters not readable` as `not established` and withholds the healthy answer | no Act. A threshold or a two-sample rule is a design decision for a later version |
-| **WAL generation is high, no retention (not claimed in v0.1)** | `pg_stat_wal.wal_bytes` and the other cumulative WAL counters. One reading cannot establish a rate or the source, and v0.1 has no threshold. | no finding is returned when the reading succeeds; a failed reading returns `WAL generation counters not readable` as `not established` and withholds the healthy answer | no Act; reduce generation where the application owns it. A rate or threshold is a design decision for a later version |
+| **WAL generation is high, no retention (not a `wal_pressure()` row; `wal_pressure_generation()` from 0.3.0)** | `pg_stat_wal.wal_bytes` and the other cumulative WAL counters. One reading cannot establish a rate or the source, and v0.1 has no threshold. | no finding is returned when the reading succeeds; a failed reading returns `WAL generation counters not readable` as `not established` and withholds the healthy answer | no Act; reduce generation where the application owns it. A rate or threshold is a design decision for a later version |
 | **Nothing is current** | no slot with a gap, no current archive failure, no standby gap; the checkpoint and WAL prerequisite readings succeeded | no finding | no Act |
 
 A slot's retained byte count and a standby's LSN gap are current facts. `pg_stat_archiver`,
@@ -121,8 +121,9 @@ visible there.
   Dropping it is destructive and requires a rebuild.
 - **Why a standby is slow.** The LSN gap is certain; the cause is the lag-cause tool's question, not
   this one. The primary cannot see the standby's conflicts or long queries.
-- **Whether WAL generation is abnormal.** The counters have no built-in "normal"; v0.1 has no rate,
-  and the workload explains the generation.
+- **Whether WAL generation is abnormal, from one reading.** The counters have no built-in "normal".
+  From 0.3.0 `wal_pressure_generation()` takes the server's own normal level from the sampled
+  history (below); without enough samples it says `not established`.
 - **Checkpoint pressure without two samples, and high WAL generation without a rate or threshold.**
   A cumulative count is not a rate; v0.1 returns no finding rather than claiming a problem. If a
   prerequisite reading fails, it says `not established` and withholds the healthy answer.
@@ -203,9 +204,37 @@ Disk free space and WAL directory size; operating-system, filesystem, network an
 metrics; reading logs or archive content; fixing `archive_command` for the user; the internal cause of
 a standby's lag (the lag-cause tool); slot runway and invalidation remain the runway tool's answer
 (the optional expanded field may display them, not re-rank or duplicate them); an archive-mode/command
-mismatch as a settings finding (the settings tool); query tuning and WAL generation advice; automatic
+mismatch as a settings finding (the settings tool); query tuning; advice on how to write less WAL
+(0.3.0 measures how much more WAL than normal, the full-page image share and which statements wrote
+it, and stops there); automatic
 drops or setting changes; cross-node fan-out; logical replication semantics; promotion and failover;
 and any host, path, `conninfo` or query text in a payload or history.
+
+## Why there is suddenly more WAL (0.3.0)
+
+Chosen for 0.3.0 on 2026-12-31; 0.1.0 and 0.2.0 kept WAL generation out of scope because
+one cumulative reading has no rate and no normal. The sampler's history gives both.
+
+- `wal_pressure_sample()` also stores `pg_stat_wal.wal_records`, `wal_fpi` and, on PostgreSQL 19,
+  `wal_fpi_bytes` (absent on 14 to 18, read through `to_jsonb` so one script serves every major), and,
+  when `pg_stat_statements` is installed in the database, the ids and WAL counters of its top 500
+  writers by `wal_bytes` (`wal_pressure_statement`; no query text).
+- `wal_pressure_generation(window '1 hour', baseline '7 days')` splits the history into intervals
+  between consecutive samples whose WAL counters were not reset. The window's rate is its bytes over
+  its seconds; the normal level is the median per-interval rate before the window, with its 95th
+  percentile. `above normal` needs at least twice the median and more than the 95th percentile, and
+  at least 6 intervals before the window; otherwise `normal`, or `not established` with the reason.
+  The full-page image share of records is shown for both; when the window's share is at least 1.5
+  times the normal one (and at least 5%), the detail points at checkpoints and gives the window's
+  checkpoint count against the normal rate. A full-page image is written the first time a page
+  changes after a checkpoint, so more checkpoints mean more of them. The byte share needs
+  `wal_fpi_bytes` and is NULL on 14 to 18, never estimated.
+- `wal_pressure_writers(window, limit)` names the statements that wrote the most WAL: since the
+  `pg_stat_statements` reset with no window, or between the earliest and latest samples inside the
+  window. A statement missing from the earlier sample's top 500 is counted from the smallest value
+  stored there, marked as a lower bound. Query text is read live and is NULL once evicted.
+- Neither is a `wal_pressure()` row, so the daily check's counts do not change; the reader is
+  separate, like the archive state and checkpoints in 0.2.0.
 
 ## Stages
 
@@ -220,6 +249,12 @@ and any host, path, `conninfo` or query text in a payload or history.
 
 5. Detect and Review: the archive state, forced checkpoints, the sampler, history, trend, prune and
    the family alert, with the 0.1.0 to 0.2.0 update script.
+
+**0.3.0**
+
+6. No finding for WAL in flight (active slots and standbys keeping up), with a healthy-and-frozen
+   two-node fixture; WAL generation against the server's normal level, the full-page image share and
+   the top writing statements, with the 0.2.0 to 0.3.0 update script.
 
 ## What was checked while writing this
 

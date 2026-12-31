@@ -1,5 +1,5 @@
---- a/pg_wal_pressure--0.2.0.sql
-+++ b/pg_wal_pressure--0.2.0.sql
+--- a/pg_wal_pressure--0.3.0.sql
++++ b/pg_wal_pressure--0.3.0.sql
 @@ -964,7 +964,7 @@
                  (alert, object, subject, level, notified_value, peak_value, first_seen, last_notified)
              VALUES (c.alert, c.object, v_subject, 1, c.value, c.value, now(), now());

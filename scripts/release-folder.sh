@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# vendored from the extension template at f8692d148fee; do not edit here.
+# vendored from the extension template at aef055d86ed9; do not edit here.
 # Edit the template and re-run its sync.sh for this repository.
 # template-sha256: a926e9b00dcc3dfaea3073ad2d8ba1eb0e518c69b322ce5e05f6e86c97b8b2c8
 # scripts/release-folder.sh: build the release folder that the PGXN upload is made from, with one

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# vendored from the extension template at f8692d148fee; do not edit here.
+# vendored from the extension template at aef055d86ed9; do not edit here.
 # Edit the template and re-run its sync.sh for this repository.
 # template-sha256: 58d2c87cc4e6f9bafb1ac3f1b386666f91f13aa3e8cef61eb6f5ae5ab076916c
 # check-defects.sh [--local|--container] [<postgres major>]: re-inject each recorded defect and

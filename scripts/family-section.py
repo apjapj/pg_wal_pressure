@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# vendored from the extension template at f8692d148fee; do not edit here.
+# vendored from the extension template at aef055d86ed9; do not edit here.
 # Edit the template and re-run its sync.sh for this repository.
 # template-sha256: b8a4feafb7c91207363a1d21c079d7323524c7f5f1b5aae48275143aca32ff3f
 """family-section.py: write or check the family section of an extension's README.

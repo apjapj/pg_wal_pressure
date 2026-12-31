@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# vendored from the extension template at f8692d148fee; do not edit here.
+# vendored from the extension template at aef055d86ed9; do not edit here.
 # Edit the template and re-run its sync.sh for this repository.
 # template-sha256: 8b2557c8ba171371d5251f7ac720d6c95f22fc68b705dcbf34ec646aa9bd75fe
 """Generate PGXN metadata and a package from a release tag.

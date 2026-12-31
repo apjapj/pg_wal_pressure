@@ -1,5 +1,5 @@
---- a/pg_wal_pressure--0.2.0.sql
-+++ b/pg_wal_pressure--0.2.0.sql
+--- a/pg_wal_pressure--0.3.0.sql
++++ b/pg_wal_pressure--0.3.0.sql
 @@ -847,7 +847,7 @@
          certainty := 'not established';
          detail := format('%s of %s checkpoints were requested; without the WAL written over the span, WAL volume cannot be told from CHECKPOINT commands, base backups or CREATE DATABASE',

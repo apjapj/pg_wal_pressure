@@ -1,5 +1,5 @@
---- a/pg_wal_pressure--0.2.0.sql
-+++ b/pg_wal_pressure--0.2.0.sql
+--- a/pg_wal_pressure--0.3.0.sql
++++ b/pg_wal_pressure--0.3.0.sql
 @@ -20,7 +20,7 @@
  )
  LANGUAGE plpgsql

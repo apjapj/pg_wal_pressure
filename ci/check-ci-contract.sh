@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# vendored from the extension template at f8692d148fee; do not edit here.
+# vendored from the extension template at aef055d86ed9; do not edit here.
 # Edit the template and re-run its sync.sh for this repository.
-# template-sha256: 3625bd83aeb091b445b45cee9971c20575edf19e54eb77ce1006c32641196673
+# template-sha256: 4fa2e637bf639b13fdb13c67ae29ca6aa93e3ea48433b3ce9a0e11e9202f9a46
 # check-ci-contract.sh: static checks of the shared CI files. Read-only; no database, no Docker.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -35,6 +35,16 @@ elif grep -q '^  failure-status:' .forgejo/workflows/ci.yml \
     ok "one native failure-status job covers the install jobs"
 else
     bad "the native failure-status job is missing or does not cover the jobs"
+fi
+
+# Forgejo ignores a workflow's permissions field and warns on every job of every run, so no workflow
+# it runs may carry one: the shared files and the repository's own (replication.yml and the like).
+# GitHub's copies under .github/workflows/ are not checked; there the field limits the token.
+perm_hits=$(grep -lE '^[[:space:]]*permissions[[:space:]]*:' .forgejo/workflows/*.yml .forgejo/workflows/*.yaml 2>/dev/null || true)
+if [ -n "$perm_hits" ]; then
+    bad "a Forgejo workflow has a permissions field (Forgejo ignores it and warns): $(echo $perm_hits)"
+else
+    ok "no Forgejo workflow has a permissions field"
 fi
 
 if grep -q 'check-template-drift.sh' scripts/lint.sh; then

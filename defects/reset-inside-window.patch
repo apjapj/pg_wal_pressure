@@ -1,5 +1,5 @@
---- a/pg_wal_pressure--0.2.0.sql
-+++ b/pg_wal_pressure--0.2.0.sql
+--- a/pg_wal_pressure--0.3.0.sql
++++ b/pg_wal_pressure--0.3.0.sql
 @@ -747,7 +747,6 @@
            FROM @extschema@.wal_pressure_snapshot s
           WHERE s.sampled_at >= v_last.sampled_at - coalesce(p_window, interval '1 hour')

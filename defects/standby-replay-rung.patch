@@ -1,0 +1,11 @@
+--- a/pg_wal_pressure--0.3.0.sql
++++ b/pg_wal_pressure--0.3.0.sql
+@@ -935,7 +935,7 @@
+          WHERE h.sampled_at = v_last.sampled_at AND h.kind = 'slot'
+            AND h.retained_bytes >= 1073741824
+         UNION ALL
+-        SELECT 'standby not consuming', h.object, max(extract(epoch FROM h.flush_lag))::numeric,
++        SELECT 'standby not consuming', h.object, max(extract(epoch FROM h.replay_lag))::numeric,
+                NULL, max(extract(epoch FROM h.flush_lag))::numeric, NULL, NULL, NULL
+           FROM @extschema@.wal_pressure_history h
+          WHERE h.sampled_at = v_last.sampled_at AND h.kind = 'standby'

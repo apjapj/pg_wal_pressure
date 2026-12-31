@@ -1,0 +1,11 @@
+--- a/pg_wal_pressure--0.3.0.sql
++++ b/pg_wal_pressure--0.3.0.sql
+@@ -20,7 +20,7 @@
+ )
+ LANGUAGE plpgsql
+ STABLE
+-SET search_path = pg_catalog, pg_temp
++SET search_path = @extschema@, pg_catalog, pg_temp
+ AS $fn$
+ DECLARE
+     slot_row       record;

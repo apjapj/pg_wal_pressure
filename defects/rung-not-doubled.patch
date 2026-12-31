@@ -1,0 +1,11 @@
+--- a/pg_wal_pressure--0.3.0.sql
++++ b/pg_wal_pressure--0.3.0.sql
+@@ -964,7 +964,7 @@
+                 (alert, object, subject, level, notified_value, peak_value, first_seen, last_notified)
+             VALUES (c.alert, c.object, v_subject, 1, c.value, c.value, now(), now());
+         ELSIF c.value IS NOT NULL AND a.notified_value IS NOT NULL
+-              AND c.value >= 2 * a.notified_value THEN
++              AND c.value > a.notified_value THEN
+             v_level := a.level + 1;
+             v_prev := a.level;
+             v_subject := a.subject;

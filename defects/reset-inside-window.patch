@@ -1,0 +1,10 @@
+--- a/pg_wal_pressure--0.3.0.sql
++++ b/pg_wal_pressure--0.3.0.sql
+@@ -747,7 +747,6 @@
+           FROM @extschema@.wal_pressure_snapshot s
+          WHERE s.sampled_at >= v_last.sampled_at - coalesce(p_window, interval '1 hour')
+            AND s.sampled_at < v_last.sampled_at
+-           AND s.checkpointer_reset IS NOT DISTINCT FROM v_last.checkpointer_reset
+            AND s.checkpoints_timed IS NOT NULL
+          ORDER BY s.sampled_at
+          LIMIT 1;

@@ -1,0 +1,11 @@
+--- a/pg_wal_pressure--0.3.0.sql
++++ b/pg_wal_pressure--0.3.0.sql
+@@ -349,7 +349,7 @@
+          WHERE d.name LIKE '%.ready';
+         oldest_ready_age := now() - oldest_ready;
+     ELSE
+-        ready_files := NULL;
++        ready_files := 0;
+         oldest_ready := NULL;
+         oldest_ready_age := NULL;
+     END IF;

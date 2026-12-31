@@ -1,0 +1,6 @@
+id=checkpoint-requested-only
+class=detect
+found=0.2.0 build, 2026-12-28
+fixed=0.2.0
+test=test/05_archive_checkpoints.sql
+detail=Calls every requested-heavy span forced by load, so CHECKPOINT commands and base backups would print a max_wal_size change.
